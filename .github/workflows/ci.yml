@@ -1,0 +1,81 @@
+name: Model CI/CD
+
+on:
+  push:
+    branches: [ main, feat/* ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -e .
+
+    - name: Run data tests
+      run: |
+        python -m pytest tests/test_data.py -v
+
+    - name: Run model tests
+      run: |
+        python -m pytest tests/test_models.py -v
+
+    - name: Train baseline model and verify metrics
+      run: |
+        python -m src.models.baseline
+        python -c "
+        import joblib
+        import pandas as pd
+        import numpy as np
+        from sklearn.metrics import r2_score, mean_absolute_error
+        
+        # Загрузка модели и тестовых данных
+        model = joblib.load('models/baseline_model_v0.1.0.pkl')
+        
+        # Генерация тестовых данных
+        np.random.seed(42)
+        n_samples = 200
+        data = {
+            'square_footage': np.random.normal(1500, 500, n_samples),
+            'bedrooms': np.random.randint(1, 6, n_samples),
+            'bathrooms': np.random.randint(1, 4, n_samples),
+            'year_built': np.random.randint(1950, 2020, n_samples),
+            'location_quality': np.random.normal(0, 1, n_samples)
+        }
+        df = pd.DataFrame(data)
+        df['price'] = (
+            df['square_footage'] * 100 +
+            df['bedrooms'] * 50000 +
+            df['bathrooms'] * 30000 +
+            (df['year_built'] - 1950) * 1000 +
+            df['location_quality'] * 20000 +
+            np.random.normal(0, 50000, n_samples)
+        )
+        
+        X = df[['square_footage', 'bedrooms', 'bathrooms', 'year_built', 'location_quality']]
+        y = df['price']
+        
+        y_pred = model.predict(X)
+        r2 = r2_score(y, y_pred)
+        mae = mean_absolute_error(y, y_pred)
+        
+        print(f'R²: {r2:.4f}')
+        print(f'MAE: {mae:.2f}')
+        
+        # Проверка критериев качества
+        assert r2 > 0.85, f'R² score {r2:.4f} ниже порога 0.85'
+        assert mae < 50000, f'MAE {mae:.2f} выше порога 50000'
+        print('✅ Метрики качества соответствуют требованиям')
+        "

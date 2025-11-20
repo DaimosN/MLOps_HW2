@@ -1,0 +1,31 @@
+# Data
+data/processed/
+data/raw/*.csv
+!data/raw/.gitkeep
+
+# Models
+models/
+*.pkl
+*.joblib
+
+# Environment
+.env
+.venv
+venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+pip-log.txt
+
+# MLFlow
+mlruns/
